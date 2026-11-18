@@ -98,7 +98,7 @@ export async function pickAndStoreFile(): Promise<StoredFile | null> {
   try {
     src.delete(); // remove the temporary cache copy
   } catch {}
-  return { fileName, originalName: asset.name, mimeType: asset.mimeType ?? undefined, size: asset.size ?? dest.size ?? undefined };
+  return { fileName, originalName: asset.name, mimeType: resolveMimeType(fileName, asset.mimeType ?? undefined), size: asset.size ?? dest.size ?? undefined };
 }
 
 export const storedFile = (fileName: string) => new File(filesDir, fileName);
@@ -113,17 +113,77 @@ export function deleteStoredFile(fileName?: string) {
   }
 }
 
-/** Opens a stored file with the system viewer (Quick Look on iOS / share sheet on Android). */
-export async function openStoredFile(fileName: string, mimeType?: string) {
+const MIME_BY_EXT: Record<string, string> = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  heic: 'image/heic',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
+/** The picker doesn't always report a type (or reports a generic one), so fall back to the extension. */
+export function resolveMimeType(fileName: string, mimeType?: string) {
+  if (mimeType && mimeType !== 'application/octet-stream') return mimeType;
+  const ext = fileName.split('.').pop()?.toLowerCase() ?? '';
+  return MIME_BY_EXT[ext] ?? mimeType;
+}
+
+const UTI_BY_MIME: Record<string, string> = {
+  'application/pdf': 'com.adobe.pdf',
+  'image/png': 'public.png',
+  'image/jpeg': 'public.jpeg',
+  'text/plain': 'public.plain-text',
+};
+
+function existingFile(fileName: string) {
   const f = storedFile(fileName);
-  if (!f.exists) throw new Error('This file is missing from the device.');
+  if (!f.exists) throw new Error('This file is missing from the device. Edit the resource and attach it again.');
+  return f;
+}
+
+/** Hands the file to another app via the system share sheet ("Open in Files / Books / Drive / ChatGPT…"). */
+export async function shareStoredFile(fileName: string, mimeType?: string, title?: string) {
+  const f = existingFile(fileName);
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
+  const type = resolveMimeType(fileName, mimeType);
+  await Sharing.shareAsync(f.uri, {
+    mimeType: type,
+    UTI: type ? UTI_BY_MIME[type] : undefined,
+    dialogTitle: title ? `Open “${title}” with…` : 'Open with…',
+  });
+}
+
+/**
+ * Opens a stored file in the system viewer: Quick Look on iOS, the user's default viewer (ACTION_VIEW) on Android.
+ * Falls back to the share sheet, and only throws when every route failed, with the real reasons attached.
+ */
+export async function openStoredFile(fileName: string, mimeType?: string, title?: string) {
+  const f = existingFile(fileName);
+  const type = resolveMimeType(fileName, mimeType);
+  const errors: string[] = [];
   try {
-    if (await f.canPreview()) {
-      await f.preview();
+    if (await f.canPreview({ mimeType: type })) {
+      await f.preview({ mimeType: type, title });
       return;
     }
-  } catch {}
-  await Sharing.shareAsync(f.uri, { mimeType, dialogTitle: 'Open with…' });
+    errors.push('No app on this device can preview this file type.');
+  } catch (e: any) {
+    errors.push(e?.message ?? String(e));
+  }
+  try {
+    await shareStoredFile(fileName, type, title);
+  } catch (e: any) {
+    errors.push(e?.message ?? String(e));
+    throw new Error(errors.join('\n'));
+  }
 }
 
 export function storageUsage() {

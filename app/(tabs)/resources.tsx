@@ -4,7 +4,7 @@ import { Alert, Linking, Pressable, ScrollView, Text, TextInput, View } from 're
 import { Dot, SubjectChips } from '../../src/components/SubjectPicker';
 import { SwipeRow } from '../../src/components/SwipeRow';
 import { Button, Chip, Divider, EmptyState, Fab, Group, Header, IconButton, Input, layout, Row, Sheet, KEYBOARD_DONE_ID } from '../../src/components/ui';
-import { deleteStoredFile, formatBytes, openStoredFile, pickAndStoreFile } from '../../src/lib/storage';
+import { deleteStoredFile, formatBytes, openStoredFile, pickAndStoreFile, resolveMimeType, shareStoredFile } from '../../src/lib/storage';
 import { removeResource, saveResource, toggleFavorite, useStore } from '../../src/lib/store';
 import { RESOURCE_TYPES } from '../../src/lib/theme';
 import { Attachment, Resource, ResourceType } from '../../src/lib/types';
@@ -65,7 +65,7 @@ function ResourceSheet({ visible, onClose, resource }: { visible: boolean; onClo
       discardNewFile();
       setFile(f);
       if (!title.trim()) setTitle(f.originalName.replace(/\.[^.]+$/, ''));
-      if (!typeTouched) setType(f.mimeType === 'application/pdf' ? 'pdf' : 'file');
+      if (!typeTouched) setType(resolveMimeType(f.fileName, f.mimeType) === 'application/pdf' ? 'pdf' : 'file');
     } catch (e: any) {
       Alert.alert('Could not attach file', e?.message ?? String(e));
     }
@@ -131,10 +131,18 @@ export default function Resources() {
 
   const open = async (r: Resource) => {
     try {
-      if (r.file) await openStoredFile(r.file.fileName, r.file.mimeType);
+      if (r.file) await openStoredFile(r.file.fileName, r.file.mimeType, r.title);
       else await Linking.openURL(r.url);
     } catch (e: any) {
       Alert.alert('Could not open', e?.message ?? 'Check the link and try again.');
+    }
+  };
+
+  const share = async (r: Resource) => {
+    try {
+      if (r.file) await shareStoredFile(r.file.fileName, r.file.mimeType, r.title);
+    } catch (e: any) {
+      Alert.alert('Could not share', e?.message ?? String(e));
     }
   };
 
@@ -175,6 +183,7 @@ export default function Resources() {
                 <View key={r.id}>
                   {i > 0 && <Divider inset={52} />}
                   <SwipeRow actions={[
+                    ...(r.file ? [{ icon: 'share-outline' as const, label: 'Open with', color: colors.primary, onPress: () => share(r) }] : []),
                     { icon: 'create-outline', label: 'Edit', color: colors.calm, onPress: () => setSheet({ open: true, resource: r }) },
                     { icon: 'trash-outline', label: 'Delete', color: colors.danger, onPress: () => removeResource(r.id) },
                   ]}>
