@@ -66,10 +66,11 @@ export function studyLog(s: LogSource): Record<string, number> {
       for (const [k, a, b] of splitByDay(e.start, e.end)) ms[k] = (ms[k] ?? 0) + (b - a);
     }
     log = {};
-    for (const k of Object.keys(s.focusLog)) if (k < firstDay) log[k] = s.focusLog[k];
+    // the first day is the day the new version arrived: part of it may have been studied on the old one
+    for (const k of Object.keys(s.focusLog)) if (k <= firstDay) log[k] = s.focusLog[k];
     for (const k of Object.keys(ms)) {
       const m = Math.round(ms[k] / 60000);
-      if (m > 0) log[k] = m;
+      if (m > (log[k] ?? 0) || (k > firstDay && m > 0)) log[k] = m;
     }
   }
   logCache.set(s.focusEntries, { focusLog: s.focusLog, log });
