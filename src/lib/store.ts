@@ -10,7 +10,7 @@ import { hideLiveTimer, showLiveTimer } from '../live/liveTimer';
 import { deleteStoredFile, loadData, saveData } from './storage';
 import { showToast } from './toast';
 import { emitRewards, REWARDS, unlockedIds } from './rewards';
-import { currentStreak, lifetime } from './stats';
+import { currentStreak, lifetime, splitByDay } from './stats';
 import { PALETTES, SUBJECT_COLORS } from './theme';
 import {
   AppState, FocusEntry, MockTest, Priority, Resource, Session, Settings, StudyKind, Subject, Subtask, Task, TimerMode,
@@ -516,19 +516,28 @@ function addEntry(entries: FocusEntry[], kind: StudyKind, start: number, end: nu
 }
 
 /**
- * Add studied focus time (the stretch start → end) to today's total and the session log.
+ * Add studied focus time (the stretch start → end) to the day(s) it was studied on and the session log.
+ * Not "today": a round that ran out while the app was closed is often only noticed the next day.
  * Seconds are carried over so pausing often never loses (or invents) minutes.
  */
 function creditFocus(start: number, end: number) {
-  const ms = Math.max(0, end - start);
-  const totalMs = (state.timer.carryMs ?? 0) + ms;
-  const mins = Math.floor(totalMs / 60000);
-  const key = todayKey();
-  set((st) => ({
-    focusLog: mins > 0 ? { ...st.focusLog, [key]: (st.focusLog[key] ?? 0) + mins } : st.focusLog,
-    focusEntries: addEntry(st.focusEntries, st.timer.kind, start, end),
-    timer: { ...st.timer, carryMs: totalMs - mins * 60000 },
-  }));
+  let carry = state.timer.carryMs ?? 0;
+  const add: Record<string, number> = {};
+  for (const [key, from, to] of splitByDay(start, end)) {
+    const totalMs = carry + (to - from);
+    const mins = Math.floor(totalMs / 60000);
+    if (mins > 0) add[key] = (add[key] ?? 0) + mins;
+    carry = totalMs - mins * 60000;
+  }
+  set((st) => {
+    const focusLog = { ...st.focusLog };
+    for (const k of Object.keys(add)) focusLog[k] = (focusLog[k] ?? 0) + add[k];
+    return {
+      focusLog,
+      focusEntries: addEntry(st.focusEntries, st.timer.kind, start, end),
+      timer: { ...st.timer, carryMs: carry },
+    };
+  });
   checkRewards();
 }
 

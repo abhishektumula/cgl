@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 import { addDays, daysBetween, formatLongDate, formatMinutes, fromKey } from '../lib/dates';
-import { currentStreak, dayBounds, dayTotals, entriesOn, finishedBetween, Finished, range, weekStart } from '../lib/stats';
+import { currentStreak, dayBounds, studyLog, dayTotals, entriesOn, finishedBetween, Finished, range, weekStart } from '../lib/stats';
 import { useStore } from '../lib/store';
 import { Colors } from '../lib/theme';
 import { showToast } from '../lib/toast';
@@ -98,7 +98,7 @@ export function SummaryCard({ period, dayKey }: { period: Period; dayKey: string
     return { totals, entries: [], finished: finishedBetween(tasks, from, fromKey(addDays(start, 7)).getTime()), days };
   }, [period, dayKey, focusLog, focusEntries, tasks]);
 
-  const streak = currentStreak(focusLog);
+  const streak = currentStreak(studyLog({ focusLog, focusEntries }));
   const daysLeft = settings.examDate ? daysBetween(dayKey, settings.examDate) : null;
   const examLine = daysLeft && daysLeft > 0 ? `${daysLeft} days to ${settings.examName || 'exam'}` : null;
   const start = weekStart(dayKey);

@@ -11,6 +11,7 @@ import { Checkbox, Divider, Group, IconButton, Row, SectionLabel } from '../../s
 import { daysBetween, formatLongDate, formatMinutes, formatTime, todayKey } from '../../src/lib/dates';
 import { dailyPick, QUOTES } from '../../src/lib/quotes';
 import { dayTotals } from '../../src/lib/stats';
+import { useStudyLog } from '../../src/lib/useStats';
 import { streak, toggleSession, useStore } from '../../src/lib/store';
 import { PRIORITY_RANK } from '../../src/lib/theme';
 import { useColors } from '../../src/lib/useTheme';
@@ -52,7 +53,8 @@ export default function Today() {
   const totals = useMemo(() => dayTotals({ focusLog, focusEntries }, today), [focusLog, focusEntries, today]);
   const minutes = totals.total;
   const days = settings.examDate ? daysBetween(today, settings.examDate) : null;
-  const currentStreak = streak(focusLog);
+  const log = useStudyLog();
+  const currentStreak = streak(log);
 
   const line = settings.showCountdown && days !== null && days > 0 ? `${days} days to ${settings.examName || 'your exam'}` : '';
   const goalPct = Math.min(100, Math.round((minutes / Math.max(1, settings.dailyGoalMin)) * 100));
@@ -96,8 +98,8 @@ export default function Today() {
           flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.card, opacity: pressed ? 0.85 : 1,
         })}
       >
-        <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: (focusLog[today] ?? 0) > 0 ? colors.primary : colors.muted }}>
-          <Ionicons name="flame" size={20} color={(focusLog[today] ?? 0) > 0 ? colors.onPrimary : colors.faint} />
+        <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: (log[today] ?? 0) > 0 ? colors.primary : colors.muted }}>
+          <Ionicons name="flame" size={20} color={(log[today] ?? 0) > 0 ? colors.onPrimary : colors.faint} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>

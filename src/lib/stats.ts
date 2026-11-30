@@ -15,8 +15,65 @@ export const clockTime = (ms: number) => {
 
 export const entryMinutes = (e: FocusEntry) => Math.max(0, (e.end - e.start) / 60000);
 
+/** Start of the local day after the one containing `ms`. */
+const nextMidnight = (ms: number) => {
+  const d = new Date(ms);
+  d.setHours(24, 0, 0, 0);
+  return d.getTime();
+};
+
+/** Split the stretch start → end at local midnights: [dayKey, from, to] for every day it touches. */
+export function splitByDay(start: number, end: number): [string, number, number][] {
+  const out: [string, number, number][] = [];
+  let from = start;
+  while (from < end) {
+    const to = Math.min(end, nextMidnight(from));
+    out.push([dayKeyOf(from), from, to]);
+    from = to;
+  }
+  return out;
+}
+
+/** Sessions on one day, cut to that day – a session running past midnight shows on both days. */
 export function entriesOn(entries: FocusEntry[], key: string) {
-  return entries.filter((e) => dayKeyOf(e.start) === key).sort((a, b) => a.start - b.start);
+  const { from, to } = dayBounds(key);
+  return entries
+    .filter((e) => e.start < to && e.end > from)
+    .map((e) => (e.start >= from && e.end <= to ? e : { ...e, start: Math.max(e.start, from), end: Math.min(e.end, to) }))
+    .sort((a, b) => a.start - b.start);
+}
+
+type LogSource = Pick<AppState, 'focusLog' | 'focusEntries'>;
+const logCache = new WeakMap<FocusEntry[], { focusLog: Record<string, number>; log: Record<string, number> }>();
+
+/**
+ * Minutes studied per day, as shown everywhere (streaks, heatmap, totals, rewards).
+ *
+ * Since the session log exists every stretch has its real start / end time, so those days are
+ * counted from the sessions themselves, on the day the studying actually happened. Older builds
+ * added a whole round to the day it was *finished* – a round that ran out while the app was
+ * closed landed on the next day and broke the streak. Days before the first session keep the
+ * stored total. The saved data itself is never changed.
+ */
+export function studyLog(s: LogSource): Record<string, number> {
+  const hit = logCache.get(s.focusEntries);
+  if (hit && hit.focusLog === s.focusLog) return hit.log;
+  let log: Record<string, number> = s.focusLog;
+  if (s.focusEntries.length) {
+    const firstDay = dayKeyOf(Math.min(...s.focusEntries.map((e) => e.start)));
+    const ms: Record<string, number> = {};
+    for (const e of s.focusEntries) {
+      for (const [k, a, b] of splitByDay(e.start, e.end)) ms[k] = (ms[k] ?? 0) + (b - a);
+    }
+    log = {};
+    for (const k of Object.keys(s.focusLog)) if (k < firstDay) log[k] = s.focusLog[k];
+    for (const k of Object.keys(ms)) {
+      const m = Math.round(ms[k] / 60000);
+      if (m > 0) log[k] = m;
+    }
+  }
+  logCache.set(s.focusEntries, { focusLog: s.focusLog, log });
+  return log;
 }
 
 export interface DayTotals {
@@ -29,11 +86,10 @@ export interface DayTotals {
  * Minutes for one day split into class / study.
  * Older days (before the session log existed) only have a total – that counts as study.
  */
-export function dayTotals(s: Pick<AppState, 'focusLog' | 'focusEntries'>, key: string): DayTotals {
+export function dayTotals(s: LogSource, key: string): DayTotals {
   const list = entriesOn(s.focusEntries, key);
   const cls = Math.round(list.filter((e) => e.kind === 'class').reduce((n, e) => n + entryMinutes(e), 0));
-  const logged = Math.round(list.reduce((n, e) => n + entryMinutes(e), 0));
-  const total = Math.max(s.focusLog[key] ?? 0, logged);
+  const total = studyLog(s)[key] ?? 0;
   return { class: Math.min(cls, total), study: Math.max(0, total - cls), total };
 }
 
@@ -116,11 +172,12 @@ export interface Lifetime {
 }
 
 export function lifetime(s: Pick<AppState, 'focusLog' | 'focusEntries' | 'tasks'>): Lifetime {
-  const minutes = Object.values(s.focusLog).reduce((n, m) => n + m, 0);
+  const log = studyLog(s);
+  const minutes = Object.values(log).reduce((n, m) => n + m, 0);
   return {
     hours: minutes / 60,
     sessions: s.focusEntries.length,
-    bestStreak: bestStreak(s.focusLog),
+    bestStreak: bestStreak(log),
     tasksDone: s.tasks.filter((t) => t.done).length,
   };
 }
