@@ -76,6 +76,27 @@ export function studyLog(s: LogSource): Record<string, number> {
   return log;
 }
 
+const streakCache = new WeakMap<Record<string, number>, { focusLog: Record<string, number>; day: string; log: Record<string, number> }>();
+
+/**
+ * Days that count for the streak: a past day counts when either the session log or the saved
+ * total says it was studied, so the fix only ever adds back days the old bug took away and
+ * never drops one the user already had. Today counts only for time really studied today
+ * (a round from last night that was credited to today doesn't light today up).
+ */
+export function streakLog(s: LogSource): Record<string, number> {
+  const log = studyLog(s);
+  const today = todayKey();
+  const hit = streakCache.get(log);
+  if (hit && hit.focusLog === s.focusLog && hit.day === today) return hit.log;
+  const out = { ...log };
+  for (const k of Object.keys(s.focusLog)) {
+    if (k < today && s.focusLog[k] > 0 && !(out[k] > 0)) out[k] = s.focusLog[k];
+  }
+  streakCache.set(log, { focusLog: s.focusLog, day: today, log: out });
+  return out;
+}
+
 export interface DayTotals {
   class: number;
   study: number;
@@ -177,7 +198,7 @@ export function lifetime(s: Pick<AppState, 'focusLog' | 'focusEntries' | 'tasks'
   return {
     hours: minutes / 60,
     sessions: s.focusEntries.length,
-    bestStreak: bestStreak(log),
+    bestStreak: bestStreak(streakLog(s)),
     tasksDone: s.tasks.filter((t) => t.done).length,
   };
 }

@@ -1,7 +1,7 @@
 import { isRunningInExpoGo } from 'expo';
 import { AppState, Platform } from 'react-native';
 import { addDays, formatMinutes, formatTime, fromKey, MONTHS_FULL, todayKey, daysBetween } from '../lib/dates';
-import { currentStreak, dayBounds, dayTotals, finishedBetween, studyLog } from '../lib/stats';
+import { currentStreak, dayBounds, dayTotals, finishedBetween, streakLog } from '../lib/stats';
 import { getState, subscribe, timerColor, timerRemaining, timerTotal } from '../lib/store';
 import { PALETTES, PRIORITY_RANK } from '../lib/theme';
 import { AppState as Data } from '../lib/types';
@@ -79,7 +79,7 @@ function focusProps(s: Data, day: string, timerOverride?: 'idle'): FocusWidgetPr
     cls: formatMinutes(totals.class),
     studyShare: totals.total ? totals.study / totals.total : 0,
     goal: Math.min(1, totals.total / Math.max(1, s.settings.dailyGoalMin)),
-    streak: currentStreak(studyLog(s)),
+    streak: currentStreak(streakLog(s)),
   };
 }
 
@@ -158,7 +158,7 @@ export function syncWidgets() {
   if (s.timer.running && s.timer.endAt && s.timer.endAt < midnight.getTime()) {
     focus.push({ date: new Date(s.timer.endAt + 1000), props: focusProps(s, today, 'idle') });
   }
-  focus.push({ date: midnight, props: { ...focusProps(s, addDays(today, 1), 'idle'), streak: currentStreak(studyLog(s)) } });
+  focus.push({ date: midnight, props: { ...focusProps(s, addDays(today, 1), 'idle'), streak: currentStreak(streakLog(s)) } });
   push(w.focus, focus);
 
   push(w.tasks, [{ date: now, props: tasksProps(s) }]);

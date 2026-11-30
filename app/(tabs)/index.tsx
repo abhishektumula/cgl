@@ -11,7 +11,7 @@ import { Checkbox, Divider, Group, IconButton, Row, SectionLabel } from '../../s
 import { daysBetween, formatLongDate, formatMinutes, formatTime, todayKey } from '../../src/lib/dates';
 import { dailyPick, QUOTES } from '../../src/lib/quotes';
 import { dayTotals } from '../../src/lib/stats';
-import { useStudyLog } from '../../src/lib/useStats';
+import { useStreakLog } from '../../src/lib/useStats';
 import { streak, toggleSession, useStore } from '../../src/lib/store';
 import { PRIORITY_RANK } from '../../src/lib/theme';
 import { useColors } from '../../src/lib/useTheme';
@@ -53,7 +53,7 @@ export default function Today() {
   const totals = useMemo(() => dayTotals({ focusLog, focusEntries }, today), [focusLog, focusEntries, today]);
   const minutes = totals.total;
   const days = settings.examDate ? daysBetween(today, settings.examDate) : null;
-  const log = useStudyLog();
+  const log = useStreakLog();
   const currentStreak = streak(log);
 
   const line = settings.showCountdown && days !== null && days > 0 ? `${days} days to ${settings.examName || 'your exam'}` : '';

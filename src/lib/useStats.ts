@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { isUnlocked, Reward } from './rewards';
-import { lifetime, studyLog } from './stats';
+import { lifetime, streakLog, studyLog } from './stats';
 import { useStore } from './store';
 
 /** Lifetime numbers (hours, best streak, …) – recomputed only when the underlying data changes. */
@@ -16,6 +16,13 @@ export function useStudyLog() {
   const focusLog = useStore((s) => s.focusLog);
   const focusEntries = useStore((s) => s.focusEntries);
   return useMemo(() => studyLog({ focusLog, focusEntries }), [focusLog, focusEntries]);
+}
+
+/** Days that count for the streak (see `streakLog`). */
+export function useStreakLog() {
+  const focusLog = useStore((s) => s.focusLog);
+  const focusEntries = useStore((s) => s.focusEntries);
+  return useMemo(() => streakLog({ focusLog, focusEntries }), [focusLog, focusEntries]);
 }
 
 /** `(kind, id) => boolean` – is this clock / theme unlocked yet? */

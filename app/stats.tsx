@@ -12,7 +12,7 @@ import { bestStreak, currentStreak, dayBounds, dayTotals, entriesOn, finishedBet
 import { updateSettings, useStore } from '../src/lib/store';
 import { kindColor, PALETTES } from '../src/lib/theme';
 import { Palette, TimerStyle } from '../src/lib/types';
-import { useLifetime, useStudyLog } from '../src/lib/useStats';
+import { useLifetime, useStreakLog, useStudyLog } from '../src/lib/useStats';
 import { useColors } from '../src/lib/useTheme';
 
 function Big({ value, label, color }: { value: string; label: string; color: string }) {
@@ -43,8 +43,9 @@ export default function Stats() {
   const week = useMemo(() => range(weekStart(day), 7).map((k) => ({ k, ...dayTotals(src, k) })), [src, day]);
   const weekTotals = week.reduce((a, d) => ({ class: a.class + d.class, study: a.study + d.study, total: a.total + d.total }), { class: 0, study: 0, total: 0 });
   const log = useStudyLog();
-  const cur = currentStreak(log);
-  const best = bestStreak(log);
+  const days = useStreakLog();
+  const cur = currentStreak(days);
+  const best = bestStreak(days);
   const goal = Math.max(1, settings.dailyGoalMin);
 
   const first = entries[0];
@@ -55,7 +56,7 @@ export default function Stats() {
     <View style={{ flex: 1 }}>
       <Header back title="Stats" right={<IconButton icon="share-outline" color={colors.primary} onPress={() => setShareOpen(true)} />} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 60 }}>
-        <StreakHero current={cur} best={best} focusLog={log} colors={colors} />
+        <StreakHero current={cur} best={best} focusLog={days} colors={colors} />
 
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {[
